@@ -1,0 +1,4 @@
+TinyFish API Endpoint: POST https://agent.tinyfish.ai/v1/automation/run
+Header: X-API-Key: $TINYFISH_API_KEY
+Header: Content-Type: application/json
+Body JSON: {"url": "https://example.com", "goal": "instruction"}

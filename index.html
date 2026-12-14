@@ -1,0 +1,717 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bounty 2: Gadget Price Checker</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen antialiased">
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+    <!-- Header -->
+    <header class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-slate-200 pb-5">
+      <div>
+        <div class="flex items-center gap-2.5">
+          <span class="inline-flex items-center justify-center w-9 h-9 rounded-lg bg-indigo-600 text-white font-bold text-lg shadow-sm">₹</span>
+          <h1 class="text-2xl font-bold tracking-tight text-slate-900">Gadget Price Checker</h1>
+        </div>
+        <p class="text-sm text-slate-500 mt-1">
+          Live parallel price, stock &amp; bank-offer comparison across Amazon India, Flipkart, Croma, and Reliance Digital.
+        </p>
+      </div>
+      <div class="flex items-center gap-2">
+        <button
+          id="exportJsonBtn"
+          type="button"
+          disabled
+          class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-sm font-medium bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition"
+        >
+          Export JSON
+        </button>
+        <button
+          id="exportCsvBtn"
+          type="button"
+          disabled
+          class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-sm font-medium bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition"
+        >
+          Export CSV
+        </button>
+      </div>
+    </header>
+
+    <!-- Search Form -->
+    <section class="bg-white rounded-xl border border-slate-200 shadow-sm p-5 sm:p-6">
+      <form id="searchForm" class="space-y-4">
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
+          <div class="md:col-span-5">
+            <label for="queryInput" class="block text-sm font-medium text-slate-700 mb-1">
+              Product Query <span class="text-rose-500">*</span>
+            </label>
+            <input
+              id="queryInput"
+              type="text"
+              required
+              placeholder="e.g. MacBook Air M3 16GB 512GB or iPhone 15 128GB Black"
+              class="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+            />
+          </div>
+
+          <div class="md:col-span-2">
+            <label for="pincodeInput" class="block text-sm font-medium text-slate-700 mb-1">
+              Delivery Pincode
+            </label>
+            <input
+              id="pincodeInput"
+              type="text"
+              inputmode="numeric"
+              maxlength="6"
+              placeholder="e.g. 632014"
+              class="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+            />
+          </div>
+
+          <div class="md:col-span-3">
+            <label for="cardsInput" class="block text-sm font-medium text-slate-700 mb-1">
+              Bank Cards Held
+            </label>
+            <input
+              id="cardsInput"
+              type="text"
+              placeholder="e.g. HDFC Credit Card, ICICI Debit Card"
+              class="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+            />
+          </div>
+
+          <div class="md:col-span-2">
+            <label for="budgetInput" class="block text-sm font-medium text-slate-700 mb-1">
+              Max Budget (INR)
+            </label>
+            <input
+              id="budgetInput"
+              type="text"
+              inputmode="numeric"
+              placeholder="e.g. 110000"
+              class="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+            />
+          </div>
+        </div>
+
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pt-1">
+          <label class="inline-flex items-center gap-2 text-sm text-slate-700 cursor-pointer select-none">
+            <input
+              id="forceFreshCheckbox"
+              type="checkbox"
+              class="w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+            />
+            <span>Force Fresh Run <span class="text-slate-400">(bypass 5-min session cache)</span></span>
+          </label>
+
+          <button
+            id="searchBtn"
+            type="submit"
+            class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 disabled:opacity-50 transition shadow-sm"
+          >
+            Search 4 Retailers
+          </button>
+        </div>
+      </form>
+
+      <!-- Ambiguity Warning Banner -->
+      <div id="ambiguityWarning" class="hidden mt-4 rounded-lg border border-amber-300 bg-amber-50 p-4">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div class="text-sm text-amber-900">
+            <p class="font-semibold">Query looks ambiguous — match confidence will be marked Low</p>
+            <p id="ambiguityMessage" class="text-amber-800 mt-0.5">
+              Please include the exact model, RAM, or storage (e.g., "iPhone 15 128GB" or "MacBook Air M3 16GB 512GB") for accurate price comparison.
+            </p>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <button
+              id="refineQueryBtn"
+              type="button"
+              class="px-3 py-1.5 rounded-md text-xs font-medium bg-white border border-amber-300 text-amber-900 hover:bg-amber-100 transition"
+            >
+              Edit Query
+            </button>
+            <button
+              id="searchAnywayBtn"
+              type="button"
+              class="px-3.5 py-1.5 rounded-md text-xs font-semibold bg-amber-600 text-white hover:bg-amber-700 transition"
+            >
+              Search Anyway
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Best Deal Recommendation Card -->
+    <section id="bestDealSection" class="hidden">
+      <div class="rounded-xl border-2 border-emerald-500 bg-gradient-to-r from-emerald-50 to-teal-50 p-5 sm:p-6 shadow-sm">
+        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+          <div class="space-y-1.5">
+            <div class="inline-flex items-center gap-2">
+              <span class="px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wide bg-emerald-600 text-white">
+                Best Deal Recommendation
+              </span>
+              <span id="bestDealConfidence" class="px-2 py-0.5 rounded-full text-xs font-medium"></span>
+            </div>
+            <h2 id="bestDealTitle" class="text-xl font-bold text-slate-900"></h2>
+            <p id="bestDealSubtext" class="text-sm text-slate-600"></p>
+            <div id="bestDealTradeoffs" class="flex flex-wrap gap-2 pt-1"></div>
+          </div>
+
+          <div class="flex flex-col sm:flex-row lg:flex-col items-start sm:items-center lg:items-end gap-2 shrink-0">
+            <div class="text-left lg:text-right">
+              <div class="text-xs uppercase tracking-wider text-slate-500 font-medium">Effective Price</div>
+              <div id="bestDealPrice" class="text-3xl font-extrabold text-emerald-700"></div>
+              <div id="bestDealSavings" class="text-xs font-medium text-emerald-800 mt-0.5"></div>
+            </div>
+            <a
+              id="bestDealLink"
+              href="#"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-700 transition"
+            >
+              Open Product Page &rarr;
+            </a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Live Retailer Status Cards -->
+    <section id="statusCardsSection" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <!-- Populated dynamically -->
+    </section>
+
+    <!-- Comparison Table -->
+    <section class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+        <h3 class="text-base font-semibold text-slate-900">Retailer Comparison</h3>
+        <span id="tableMeta" class="text-xs text-slate-500">Enter a product query to begin</span>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="min-w-full divide-y divide-slate-200 text-sm">
+          <thead class="bg-slate-50 text-left text-xs font-semibold text-slate-600 uppercase tracking-wider">
+            <tr>
+              <th class="px-4 py-3">Retailer</th>
+              <th class="px-4 py-3">Matched Variant &amp; Confidence</th>
+              <th class="px-4 py-3">Listed Price vs MRP</th>
+              <th class="px-4 py-3">Seller &amp; Stock</th>
+              <th class="px-4 py-3">Bank Discount &amp; Other Offers</th>
+              <th class="px-4 py-3">Effective Price</th>
+              <th class="px-4 py-3">Product Link</th>
+              <th class="px-4 py-3">Retrieved</th>
+            </tr>
+          </thead>
+          <tbody id="comparisonTableBody" class="divide-y divide-slate-200 bg-white">
+            <tr>
+              <td colspan="8" class="px-4 py-10 text-center text-slate-400">
+                No search results yet.
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const RETAILERS = ["Amazon India", "Flipkart", "Croma", "Reliance Digital"];
+    const resultsByRetailer = {};
+    let activeSearchId = 0;
+
+    const form = document.getElementById("searchForm");
+    const queryInput = document.getElementById("queryInput");
+    const pincodeInput = document.getElementById("pincodeInput");
+    const cardsInput = document.getElementById("cardsInput");
+    const budgetInput = document.getElementById("budgetInput");
+    const forceFreshCheckbox = document.getElementById("forceFreshCheckbox");
+    const searchBtn = document.getElementById("searchBtn");
+
+    const ambiguityWarning = document.getElementById("ambiguityWarning");
+    const ambiguityMessage = document.getElementById("ambiguityMessage");
+    const refineQueryBtn = document.getElementById("refineQueryBtn");
+    const searchAnywayBtn = document.getElementById("searchAnywayBtn");
+
+    const bestDealSection = document.getElementById("bestDealSection");
+    const statusCardsSection = document.getElementById("statusCardsSection");
+    const comparisonTableBody = document.getElementById("comparisonTableBody");
+    const tableMeta = document.getElementById("tableMeta");
+    const exportJsonBtn = document.getElementById("exportJsonBtn");
+    const exportCsvBtn = document.getElementById("exportCsvBtn");
+
+    function formatINR(amount) {
+      if (amount === null || amount === undefined || Number.isNaN(Number(amount))) return "—";
+      return "₹" + Number(amount).toLocaleString("en-IN");
+    }
+
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return "";
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function checkQueryAmbiguity(query) {
+      const trimmed = query.trim();
+      const words = trimmed.split(/\s+/).filter(Boolean);
+      const hasSpecs = /(\d+\s*(gb|tb|mb|inch|mm|hz|w|mah))|(\b(m1|m2|m3|m4|i3|i5|i7|i9|ryzen|pro|max|ultra|plus|mini|air|fe|12|13|14|15|16|s23|s24|s25)\b)/i.test(trimmed);
+
+      if (words.length < 2) {
+        return "Your query has fewer than 2 words. Please specify the exact model, RAM, or storage (e.g., 'iPhone 15 128GB Black').";
+      }
+      if (!hasSpecs) {
+        return "Your query appears to be missing model numbers or RAM/storage specs. Results may not match your intended configuration.";
+      }
+      return null;
+    }
+
+    function statusBadgeClass(status) {
+      switch (status) {
+        case "Searching...":
+          return "bg-indigo-100 text-indigo-800 animate-pulse";
+        case "Done":
+          return "bg-emerald-100 text-emerald-800";
+        case "Cached":
+          return "bg-sky-100 text-sky-800";
+        case "Out of Stock":
+        case "Not Found":
+          return "bg-amber-100 text-amber-800";
+        case "Blocked":
+        case "Timeout":
+        case "Error":
+          return "bg-rose-100 text-rose-800";
+        default:
+          return "bg-slate-100 text-slate-700";
+      }
+    }
+
+    function confidenceBadgeClass(conf) {
+      switch (conf) {
+        case "High":
+          return "bg-emerald-100 text-emerald-800";
+        case "Medium":
+          return "bg-amber-100 text-amber-800";
+        case "Low":
+          return "bg-rose-100 text-rose-800";
+        default:
+          return "bg-slate-100 text-slate-700";
+      }
+    }
+
+    function isLikelyThirdPartySeller(retailer, seller) {
+      if (!seller) return false;
+      const s = seller.toLowerCase();
+      const officialKeywords = {
+        "Amazon India": ["amazon", "appario", "cocoblu", "clicktech"],
+        "Flipkart": ["flipkart", "supercomnet", "retailnet", "truecom", "mpdsleretail"],
+        "Croma": ["croma", "infiniti retail"],
+        "Reliance Digital": ["reliance", "resq"],
+      };
+      const allowed = officialKeywords[retailer] || [];
+      return !allowed.some((kw) => s.includes(kw));
+    }
+
+    function renderStatusCards() {
+      statusCardsSection.innerHTML = RETAILERS.map((retailer) => {
+        const item = resultsByRetailer[retailer];
+        const status = item ? item.status : "Idle";
+        const badgeCls = statusBadgeClass(status);
+        const priceText = item && item.effective_price !== null && item.effective_price !== undefined
+          ? formatINR(item.effective_price)
+          : status === "Searching..."
+          ? "Checking..."
+          : item && item.reason
+          ? item.reason
+          : "—";
+
+        return `
+          <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm flex flex-col justify-between gap-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-semibold text-slate-900 text-sm">${escapeHtml(retailer)}</span>
+              <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold ${badgeCls}">
+                ${escapeHtml(status)}
+              </span>
+            </div>
+            <div class="text-sm font-medium ${item && item.effective_price != null ? "text-slate-900 text-lg font-bold" : "text-slate-500 text-xs line-clamp-2"}">
+              ${escapeHtml(priceText)}
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function renderBestDeal() {
+      const candidates = RETAILERS
+        .map((r) => resultsByRetailer[r])
+        .filter(
+          (item) =>
+            item &&
+            (item.status === "Done" || item.status === "Cached") &&
+            item.effective_price !== null &&
+            item.effective_price !== undefined
+        );
+
+      if (candidates.length === 0) {
+        bestDealSection.classList.add("hidden");
+        return;
+      }
+
+      candidates.sort((a, b) => a.effective_price - b.effective_price);
+      const best = candidates[0];
+
+      document.getElementById("bestDealTitle").textContent =
+        `${best.retailer} — ${best.matched_variant || best.listed_title || queryInput.value.trim()}`;
+      document.getElementById("bestDealPrice").textContent = formatINR(best.effective_price);
+
+      const confEl = document.getElementById("bestDealConfidence");
+      confEl.textContent = `${best.match_confidence || "Medium"} Confidence`;
+      confEl.className = `px-2.5 py-0.5 rounded-full text-xs font-semibold ${confidenceBadgeClass(best.match_confidence)}`;
+
+      const subParts = [];
+      if (best.seller) subParts.push(`Seller: ${best.seller}`);
+      if (best.delivery_estimate) subParts.push(`Delivery: ${best.delivery_estimate}`);
+      if (best.applied_offer) {
+        subParts.push(
+          best.applied_offer.label
+            ? best.applied_offer.label
+            : `Applied ${formatINR(best.applied_discount_inr)} instant discount (${best.applied_offer.provider})`
+        );
+      }
+      document.getElementById("bestDealSubtext").textContent = subParts.join(" • ") || "Lowest verified effective price.";
+
+      const savingsEl = document.getElementById("bestDealSavings");
+      if (best.mrp && best.mrp > best.effective_price) {
+        const save = best.mrp - best.effective_price;
+        const pct = Math.round((save / best.mrp) * 100);
+        savingsEl.textContent = `Save ${formatINR(save)} (${pct}% off MRP ${formatINR(best.mrp)})`;
+      } else {
+        savingsEl.textContent = best.listed_price ? `Listed at ${formatINR(best.listed_price)}` : "";
+      }
+
+      const tradeoffs = [];
+      if (isLikelyThirdPartySeller(best.retailer, best.seller)) {
+        tradeoffs.push(`3rd-party seller (${best.seller})`);
+      }
+      if (best.over_budget) {
+        tradeoffs.push("Exceeds max budget");
+      }
+      if (best.match_confidence === "Low") {
+        tradeoffs.push("Low match confidence");
+      }
+
+      const tradeoffsEl = document.getElementById("bestDealTradeoffs");
+      tradeoffsEl.innerHTML = tradeoffs.length
+        ? tradeoffs
+            .map(
+              (t) =>
+                `<span class="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-medium bg-amber-100 text-amber-900 border border-amber-200">Trade-off: ${escapeHtml(t)}</span>`
+            )
+            .join("")
+        : `<span class="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-medium bg-emerald-100 text-emerald-900">No major trade-offs detected</span>`;
+
+      const linkEl = document.getElementById("bestDealLink");
+      linkEl.href = best.product_url || "#";
+
+      bestDealSection.classList.remove("hidden");
+    }
+
+    function renderComparisonTable() {
+      const completed = RETAILERS.map((r) => resultsByRetailer[r]).filter(Boolean);
+      if (completed.length === 0) {
+        comparisonTableBody.innerHTML = `
+          <tr><td colspan="8" class="px-4 py-10 text-center text-slate-400">No search results yet.</td></tr>
+        `;
+        return;
+      }
+
+      const validPrices = completed
+        .filter((x) => (x.status === "Done" || x.status === "Cached") && x.effective_price != null)
+        .map((x) => x.effective_price);
+      const lowestPrice = validPrices.length ? Math.min(...validPrices) : null;
+
+      comparisonTableBody.innerHTML = completed
+        .map((item) => {
+          const isBest =
+            lowestPrice !== null &&
+            item.effective_price === lowestPrice &&
+            (item.status === "Done" || item.status === "Cached");
+
+          const offerNotes = [];
+          if (item.instant_discounts?.length) {
+            const otherDiscounts = item.instant_discounts
+              .filter((d) => {
+                if (!item.applied_offer || item.applied_offer.source === "cashback") return true;
+                return !(
+                  d.provider === item.applied_offer.provider &&
+                  d.card_type === item.applied_offer.card_type &&
+                  d.amount_or_pct === item.applied_offer.amount_or_pct
+                );
+              })
+              .map((d) => `${d.provider || ""} ${d.card_type || ""}: ${d.amount_or_pct || ""}`.trim());
+            if (otherDiscounts.length) {
+              offerNotes.push(
+                `<div class="text-xs text-slate-500 mt-1"><span class="font-medium text-slate-700">Bank Offers:</span> ${otherDiscounts.map(escapeHtml).join(" | ")}</div>`
+              );
+            }
+          }
+          if (item.cashback_offers?.length) {
+            offerNotes.push(
+              `<div class="text-xs text-slate-500 mt-1"><span class="font-medium text-slate-700">Cashback:</span> ${item.cashback_offers.map(escapeHtml).join(" | ")}</div>`
+            );
+          }
+          if (item.no_cost_emi?.length) {
+            offerNotes.push(
+              `<div class="text-xs text-slate-500 mt-0.5"><span class="font-medium text-slate-700">No-Cost EMI:</span> ${item.no_cost_emi.map(escapeHtml).join(" | ")}</div>`
+            );
+          }
+          if (item.exchange_offers?.length) {
+            offerNotes.push(
+              `<div class="text-xs text-slate-500 mt-0.5"><span class="font-medium text-slate-700">Exchange:</span> ${item.exchange_offers.map(escapeHtml).join(" | ")}</div>`
+            );
+          }
+
+          let discountHtml = `<span class="text-slate-400 text-xs">None applied</span>`;
+          if (item.applied_offer) {
+            discountHtml = `
+              <div class="text-emerald-700 font-semibold text-xs">
+                ${
+                  item.applied_offer.label
+                    ? escapeHtml(item.applied_offer.label)
+                    : `-${formatINR(item.applied_discount_inr)} (${escapeHtml(item.applied_offer.provider)})`
+                }
+              </div>
+            `;
+          } else if (item.instant_discounts?.length) {
+            discountHtml = `<div class="text-xs text-slate-500">${item.instant_discounts.length} bank offer(s) available (no matching card)</div>`;
+          }
+
+          const retrievedStr = item.retrieved_at
+            ? new Date(item.retrieved_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })
+            : "—";
+
+          return `
+            <tr class="${isBest ? "bg-emerald-50/50" : "hover:bg-slate-50"}">
+              <td class="px-4 py-3.5 align-top whitespace-nowrap">
+                <div class="font-semibold text-slate-900">${escapeHtml(item.retailer)}</div>
+                <span class="inline-block mt-1 px-2 py-0.5 rounded-full text-xs font-semibold ${statusBadgeClass(item.status)}">
+                  ${escapeHtml(item.status)}
+                </span>
+              </td>
+              <td class="px-4 py-3.5 align-top max-w-xs">
+                <div class="font-medium text-slate-900">${escapeHtml(item.matched_variant || item.listed_title || "—")}</div>
+                ${item.listed_title && item.matched_variant && item.listed_title !== item.matched_variant ? `<div class="text-xs text-slate-500 mt-0.5 line-clamp-2">${escapeHtml(item.listed_title)}</div>` : ""}
+                ${item.match_confidence ? `<span class="inline-block mt-1 px-2 py-0.5 rounded-full text-xs font-medium ${confidenceBadgeClass(item.match_confidence)}">${escapeHtml(item.match_confidence)}</span>` : ""}
+                ${item.reason && item.status !== "Done" && item.status !== "Cached" ? `<div class="text-xs text-rose-600 mt-1">${escapeHtml(item.reason)}</div>` : ""}
+              </td>
+              <td class="px-4 py-3.5 align-top whitespace-nowrap">
+                <div class="font-semibold text-slate-900">${formatINR(item.listed_price)}</div>
+                <div class="text-xs text-slate-500">
+                  MRP: <span class="line-through">${formatINR(item.mrp)}</span>
+                  ${item.discount_pct ? `<span class="text-emerald-700 font-medium ml-1">(${escapeHtml(item.discount_pct)} off)</span>` : ""}
+                </div>
+              </td>
+              <td class="px-4 py-3.5 align-top">
+                <div class="text-slate-800 font-medium">${escapeHtml(item.seller || "—")}</div>
+                <div class="text-xs text-slate-600 mt-0.5">${escapeHtml(item.availability || "—")}</div>
+                ${item.delivery_estimate ? `<div class="text-xs text-slate-500 mt-0.5">${escapeHtml(item.delivery_estimate)}</div>` : ""}
+              </td>
+              <td class="px-4 py-3.5 align-top max-w-xs">
+                ${discountHtml}
+                ${offerNotes.join("")}
+              </td>
+              <td class="px-4 py-3.5 align-top whitespace-nowrap">
+                <div class="text-base font-bold ${isBest ? "text-emerald-700" : "text-slate-900"}">
+                  ${formatINR(item.effective_price)}
+                </div>
+                ${item.over_budget ? `<span class="inline-block mt-1 px-2 py-0.5 rounded text-xs font-medium bg-rose-100 text-rose-800">Over Budget</span>` : ""}
+              </td>
+              <td class="px-4 py-3.5 align-top whitespace-nowrap">
+                ${
+                  item.product_url
+                    ? `<a href="${escapeHtml(item.product_url)}" target="_blank" rel="noopener noreferrer" class="text-indigo-600 hover:text-indigo-800 font-medium underline">View</a>`
+                    : "—"
+                }
+              </td>
+              <td class="px-4 py-3.5 align-top whitespace-nowrap text-xs text-slate-500">
+                ${escapeHtml(retrievedStr)}
+              </td>
+            </tr>
+          `;
+        })
+        .join("");
+    }
+
+    function updateExportButtons() {
+      const hasFinished = RETAILERS.some(
+        (r) => resultsByRetailer[r] && resultsByRetailer[r].status !== "Searching..."
+      );
+      exportJsonBtn.disabled = !hasFinished;
+      exportCsvBtn.disabled = !hasFinished;
+    }
+
+    async function runSearch(lowConfidenceOverride = false) {
+      const query = queryInput.value.trim();
+      if (!query) return;
+
+      const searchId = ++activeSearchId;
+      ambiguityWarning.classList.add("hidden");
+      bestDealSection.classList.add("hidden");
+      searchBtn.disabled = true;
+      tableMeta.textContent = `Checking 4 retailers for "${query}"...`;
+
+      RETAILERS.forEach((retailer) => {
+        resultsByRetailer[retailer] = {
+          retailer,
+          status: "Searching...",
+        };
+      });
+      renderStatusCards();
+      renderComparisonTable();
+      updateExportButtons();
+
+      const payloadBase = {
+        query,
+        pincode: pincodeInput.value.trim(),
+        bank_cards: cardsInput.value.trim(),
+        max_budget: budgetInput.value.trim() || null,
+        force_fresh: forceFreshCheckbox.checked,
+        low_confidence_override: lowConfidenceOverride,
+      };
+
+      const requests = RETAILERS.map(async (retailer, index) => {
+        if (index > 0) {
+          await new Promise((resolve) => setTimeout(resolve, index * 250));
+        }
+        try {
+          const resp = await fetch("/api/check-retailer", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ ...payloadBase, retailer }),
+          });
+          const data = await resp.json();
+          if (searchId !== activeSearchId) return;
+          resultsByRetailer[retailer] = data;
+        } catch (err) {
+          if (searchId !== activeSearchId) return;
+          resultsByRetailer[retailer] = {
+            retailer,
+            status: "Error",
+            reason: err?.message || "Network request failed.",
+            retrieved_at: new Date().toISOString(),
+          };
+        }
+
+        renderStatusCards();
+        renderComparisonTable();
+        renderBestDeal();
+        updateExportButtons();
+      });
+
+      await Promise.allSettled(requests);
+      if (searchId === activeSearchId) {
+        searchBtn.disabled = false;
+        tableMeta.textContent = `Completed search for "${query}"`;
+      }
+    }
+
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const query = queryInput.value.trim();
+      const warning = checkQueryAmbiguity(query);
+      if (warning) {
+        ambiguityMessage.textContent = warning;
+        ambiguityWarning.classList.remove("hidden");
+        return;
+      }
+      runSearch(false);
+    });
+
+    refineQueryBtn.addEventListener("click", () => {
+      ambiguityWarning.classList.add("hidden");
+      queryInput.focus();
+    });
+
+    searchAnywayBtn.addEventListener("click", () => {
+      runSearch(true);
+    });
+
+    function downloadFile(filename, content, mimeType) {
+      const blob = new Blob([content], { type: mimeType });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    exportJsonBtn.addEventListener("click", () => {
+      const data = RETAILERS.map((r) => resultsByRetailer[r]).filter(Boolean);
+      downloadFile("gadget-price-check.json", JSON.stringify(data, null, 2), "application/json");
+    });
+
+    exportCsvBtn.addEventListener("click", () => {
+      const headers = [
+        "Retailer",
+        "Status",
+        "Matched Variant",
+        "Match Confidence",
+        "Listed Price (INR)",
+        "MRP (INR)",
+        "Discount %",
+        "Seller",
+        "Availability",
+        "Delivery Estimate",
+        "Applied Discount (INR)",
+        "Effective Price (INR)",
+        "Over Budget",
+        "Product URL",
+        "Retrieved At",
+        "Reason",
+      ];
+      const csvEscape = (val) => {
+        if (val === null || val === undefined) return "";
+        const str = String(val);
+        return /[",\n]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str;
+      };
+      const rows = RETAILERS.map((r) => resultsByRetailer[r])
+        .filter(Boolean)
+        .map((item) =>
+          [
+            item.retailer,
+            item.status,
+            item.matched_variant || item.listed_title,
+            item.match_confidence,
+            item.listed_price,
+            item.mrp,
+            item.discount_pct,
+            item.seller,
+            item.availability,
+            item.delivery_estimate,
+            item.applied_discount_inr,
+            item.effective_price,
+            item.over_budget,
+            item.product_url,
+            item.retrieved_at,
+            item.reason,
+          ]
+            .map(csvEscape)
+            .join(",")
+        );
+      downloadFile("gadget-price-check.csv", [headers.join(","), ...rows].join("\n"), "text/csv;charset=utf-8");
+    });
+
+    // Initial render of idle status cards
+    renderStatusCards();
+  </script>
+</body>
+</html>
